@@ -1,0 +1,17 @@
+# Notices
+
+Copyright (c) 2026 buwryy
+
+libsystematics is licensed under the MIT license (see `LICENSE`).
+
+## Provenance
+
+This library holds local system services, parsers, the StatusNotifierItem
+tray backend and MPRIS media controls. The code was written by buwryy and
+extracted from the Bwliss shell; no third-party source code is vendored here.
+
+## Dependencies
+
+External crates (`zbus`, `async-trait`, and their transitive dependencies)
+are linked by Cargo and remain under their own upstream licenses, included
+with those crates. They are not redistributed as source in this repository.

@@ -1,0 +1,16 @@
+[package]
+name = "systematics"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.89"
+license = "MIT"
+authors = ["buwryy <hello@buwryy.net>"]
+repository = "https://git.buwryy.net/bwliss/libsystematics"
+description = "A Rust system interaction library"
+
+[dependencies]
+async-trait = "0.1.92"
+zbus = "=5.19.0"
+
+[dev-dependencies]
+pollster = "0.4.0"
