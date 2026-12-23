@@ -53,8 +53,8 @@ fn parsers_cover_audio_network_wifi_and_bluetooth() {
     assert_eq!(parse_bluetooth_show(show), Some(true));
     let connected = "Device AA:BB:CC:DD:EE:FF Headphones\nDevice 11:22:33:44:55:66 Mouse\n";
     assert_eq!(parse_connected_devices(connected), 2);
-    assert_eq!(bluetooth_status_from(Some(show), Some(connected)), Some(BluetoothStatus { powered: true, connected: 2 }));
-    assert_eq!(bluetooth_status_from(Some("Powered: no\n"), Some(connected)), Some(BluetoothStatus { powered: false, connected: 0 }));
+    assert_eq!(bluetooth_status_from(Some(show), Some(connected)), Some(BluetoothStatus { powered: true, connected: 2, devices: parse_bluetooth_devices(connected, true) }));
+    assert_eq!(bluetooth_status_from(Some("Powered: no\n"), Some(connected)), Some(BluetoothStatus { powered: false, connected: 0, devices: Vec::new() }));
     let list = parse_bluetooth_devices("Device AA:BB:CC:DD:EE:FF Headphones\n", false);
     assert_eq!(list[0].name, "Headphones");
 }
@@ -158,4 +158,50 @@ fn brightness_sysfs_fixture_and_brightnessctl_parser() {
     assert_eq!(parse_brightnessctl("intel,backlight,250,1000"), Some(25));
     assert_eq!(parse_power_profile("  \n* performance:\n"), Some(PowerProfile::Performance));
     assert_eq!(PowerProfile::parse("power_saver"), Some(PowerProfile::PowerSaver));
+}
+
+
+#[test]
+fn spawn_detached_runs_and_reaps_off_caller_thread() {
+    use std::time::{Duration, Instant};
+    let root = std::env::temp_dir().join(format!("systematics-detached-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).unwrap();
+    let pid_path = root.join("pid");
+    let done_path = root.join("done");
+    let pid_arg = pid_path.to_string_lossy().into_owned();
+    let done_arg = done_path.to_string_lossy().into_owned();
+    let started = Instant::now();
+    let queued = crate::runner::spawn_detached(
+        "sh",
+        &[
+            "-c",
+            "printf '%s' \"$$\" > \"$1\"; sleep 0.15; printf done > \"$2\"",
+            "sh",
+            &pid_arg,
+            &done_arg,
+        ],
+    );
+    assert!(queued);
+    assert!(
+        started.elapsed() < Duration::from_millis(120),
+        "spawn_detached must return before fork/exec/wait finish"
+    );
+    assert!(!crate::runner::spawn_detached("", &[]));
+
+    let deadline = Instant::now() + Duration::from_secs(3);
+    while std::fs::read_to_string(&done_path).ok().as_deref() != Some("done")
+        && Instant::now() < deadline
+    {
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    assert_eq!(std::fs::read_to_string(&done_path).unwrap(), "done");
+    let pid: u32 = std::fs::read_to_string(&pid_path).unwrap().trim().parse().unwrap();
+    let proc_path = std::path::PathBuf::from(format!("/proc/{pid}"));
+    let deadline = Instant::now() + Duration::from_secs(2);
+    while proc_path.exists() && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    assert!(!proc_path.exists(), "detached child must be reaped");
+    let _ = std::fs::remove_dir_all(&root);
 }

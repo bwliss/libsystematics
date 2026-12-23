@@ -31,13 +31,16 @@ impl ProcessRunner {
 
 impl CommandRunner for ProcessRunner {
     fn run(&self, program: &str, args: &[&str]) -> Result<String, ServiceError> {
-        let mut child = Command::new(program)
+        let mut command = Command::new(program);
+        command
             .args(args)
             .env("LC_ALL", "C")
             .env("LANG", "C")
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
-            .stderr(Stdio::null())
+            .stderr(Stdio::null());
+        apply_pdeathsig(&mut command);
+        let mut child = command
             .spawn()
             .map_err(|err| ServiceError::Unavailable(format!("{program}: {err}")))?;
         let stdout = child
@@ -142,24 +145,31 @@ pub fn terminate_child(child: &mut Child) {
 }
 
 /// Spawns a detached helper with null stdio and reaps it on a helper thread.
+/// Both `fork`/`exec` and waiting happen off the caller's thread so UI/render
+/// callers never pay process-creation latency. Returns false only when the
+/// program name is empty or the helper thread cannot be started; spawn/exec
+/// failures inside the helper are silently discarded (fire-and-forget).
 pub fn spawn_detached(program: &str, args: &[&str]) -> bool {
-    let mut command = Command::new(program);
-    command
-        .args(args)
-        .env("LC_ALL", "C")
-        .env("LANG", "C")
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null());
-    apply_pdeathsig(&mut command);
-    let mut child = match command.spawn() {
-        Ok(child) => child,
-        Err(_) => return false,
-    };
-    let _ = std::thread::Builder::new()
+    if program.is_empty() {
+        return false;
+    }
+    let program = program.to_owned();
+    let args: Vec<String> = args.iter().map(|arg| (*arg).to_owned()).collect();
+    std::thread::Builder::new()
         .name("systematics-command".to_owned())
         .spawn(move || {
-            let _ = child.wait();
-        });
-    true
+            let mut command = Command::new(&program);
+            command
+                .args(&args)
+                .env("LC_ALL", "C")
+                .env("LANG", "C")
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null());
+            apply_pdeathsig(&mut command);
+            if let Ok(mut child) = command.spawn() {
+                let _ = child.wait();
+            }
+        })
+        .is_ok()
 }
