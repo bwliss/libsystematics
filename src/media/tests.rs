@@ -114,3 +114,71 @@ fn wheel_steps_accumulate_and_clamp() {
     );
     assert_eq!(WheelCommand::PlayerSeekMs(12_345).args(), ["position", "12.345"]);
 }
+
+#[test]
+fn loop_status_cycles_like_lucid_and_parses_strictly() {
+    assert_eq!(LoopStatus::None.next(), LoopStatus::Playlist);
+    assert_eq!(LoopStatus::Playlist.next(), LoopStatus::Track);
+    assert_eq!(LoopStatus::Track.next(), LoopStatus::None);
+    assert_eq!(parse_loop_status("none"), Some(LoopStatus::None));
+    assert_eq!(parse_loop_status("Playlist"), Some(LoopStatus::Playlist));
+    assert_eq!(parse_loop_status("TRACK"), Some(LoopStatus::Track));
+    assert_eq!(parse_loop_status("bogus"), None);
+    assert_eq!(parse_shuffle_state("On"), Some(true));
+    assert_eq!(parse_shuffle_state("off"), Some(false));
+    assert_eq!(parse_shuffle_state("maybe"), None);
+    assert_eq!(shuffle_args(true, Some("spotify")).1, ["--player=spotify", "shuffle", "On"]);
+    assert_eq!(shuffle_args(false, None).1, ["shuffle", "Off"]);
+    assert_eq!(
+        loop_args(LoopStatus::Track, Some("vlc")).1,
+        ["--player=vlc", "loop", "Track"]
+    );
+}
+
+#[test]
+fn controls_from_mpris_props_honours_missing_and_readonly_capabilities() {
+    let mut root = HashMap::new();
+    root.insert("Identity".to_owned(), OwnedValue::try_from(Value::from("Spotify")).unwrap());
+    root.insert("CanRaise".to_owned(), OwnedValue::from(true));
+
+    let mut player = HashMap::new();
+    player.insert("CanControl".to_owned(), OwnedValue::from(true));
+    player.insert("CanPlay".to_owned(), OwnedValue::from(true));
+    player.insert("CanPause".to_owned(), OwnedValue::from(true));
+    player.insert("CanGoNext".to_owned(), OwnedValue::from(true));
+    player.insert("CanGoPrevious".to_owned(), OwnedValue::from(false));
+    player.insert("CanSeek".to_owned(), OwnedValue::from(true));
+    player.insert("Volume".to_owned(), OwnedValue::from(1.4_f64));
+    player.insert("Shuffle".to_owned(), OwnedValue::from(true));
+    player.insert(
+        "LoopStatus".to_owned(),
+        OwnedValue::try_from(Value::from("Playlist")).unwrap(),
+    );
+
+    let full = controls_from_mpris_props(&root, &player);
+    assert!(full.loaded);
+    assert_eq!(full.identity.as_deref(), Some("Spotify"));
+    assert!(full.can_raise);
+    assert!(full.can_toggle_playing());
+    assert!(full.can_go_next_now());
+    assert!(!full.can_go_previous_now());
+    assert!(full.can_seek_now());
+    assert_eq!(full.volume, Some(1.0));
+    assert_eq!(full.shuffle, Some(true));
+    assert_eq!(full.loop_status, Some(LoopStatus::Playlist));
+    assert!(full.can_set_shuffle() && full.can_set_loop() && full.can_set_volume());
+
+    let restricted = controls_from_mpris_props(&HashMap::new(), &HashMap::new());
+    assert!(!restricted.can_control);
+    assert!(!restricted.shuffle_supported());
+    assert!(!restricted.loop_supported());
+    assert!(!restricted.volume_supported());
+    assert!(!restricted.can_set_shuffle());
+
+    let mut readonly = player.clone();
+    readonly.insert("CanControl".to_owned(), OwnedValue::from(false));
+    let ro = controls_from_mpris_props(&root, &readonly);
+    assert!(ro.shuffle_supported() && ro.loop_supported() && ro.volume_supported());
+    assert!(!ro.can_set_shuffle() && !ro.can_set_loop() && !ro.can_set_volume());
+    assert!(!ro.can_toggle_playing() && !ro.can_seek_now());
+}

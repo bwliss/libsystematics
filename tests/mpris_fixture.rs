@@ -6,7 +6,7 @@ use std::io::{BufRead, BufReader};
 use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex};
 
-use systematics::media::MprisClient;
+use systematics::media::{LoopStatus, MprisClient};
 use zbus::object_server::SignalEmitter;
 use zbus::zvariant::{ObjectPath, OwnedValue, Value};
 
@@ -19,6 +19,8 @@ struct State {
     track: usize,
     position_us: i64,
     volume: f64,
+    shuffle: bool,
+    loop_status: String,
     raised: u32,
 }
 
@@ -79,6 +81,11 @@ impl RootIface {
         "Fixture Player".to_owned()
     }
 
+    #[zbus(property)]
+    fn can_raise(&self) -> bool {
+        true
+    }
+
     fn raise(&mut self) {
         self.0.lock().unwrap().raised += 1;
     }
@@ -88,6 +95,55 @@ struct PlayerIface(Arc<Mutex<State>>);
 
 #[zbus::interface(name = "org.mpris.MediaPlayer2.Player")]
 impl PlayerIface {
+    #[zbus(property)]
+    fn can_control(&self) -> bool {
+        true
+    }
+
+    #[zbus(property)]
+    fn can_play(&self) -> bool {
+        true
+    }
+
+    #[zbus(property)]
+    fn can_pause(&self) -> bool {
+        true
+    }
+
+    #[zbus(property)]
+    fn can_go_next(&self) -> bool {
+        true
+    }
+
+    #[zbus(property)]
+    fn can_go_previous(&self) -> bool {
+        true
+    }
+
+    #[zbus(property)]
+    fn can_seek(&self) -> bool {
+        true
+    }
+
+    #[zbus(property)]
+    fn shuffle(&self) -> bool {
+        self.0.lock().unwrap().shuffle
+    }
+
+    #[zbus(property)]
+    fn set_shuffle(&mut self, value: bool) {
+        self.0.lock().unwrap().shuffle = value;
+    }
+
+    #[zbus(property)]
+    fn loop_status(&self) -> String {
+        self.0.lock().unwrap().loop_status.clone()
+    }
+
+    #[zbus(property)]
+    fn set_loop_status(&mut self, value: String) {
+        self.0.lock().unwrap().loop_status = value;
+    }
     #[zbus(property)]
     fn playback_status(&self) -> String {
         if self.0.lock().unwrap().playing { "Playing" } else { "Paused" }.to_owned()
@@ -195,6 +251,8 @@ fn mpris_fixture_discovery_metadata_updates_and_actions() {
         track: 0,
         position_us: 1_250_000,
         volume: 1.0,
+        shuffle: false,
+        loop_status: "None".to_owned(),
         raised: 0,
     }));
     let _server = zbus::blocking::connection::Builder::session()
@@ -269,8 +327,27 @@ fn mpris_fixture_discovery_metadata_updates_and_actions() {
     assert!(changed.contains_key("Volume"));
     assert_eq!(client.volume("Fixture").unwrap(), 0.4);
 
+    // controls, shuffle, loop status
+    let controls = client.controls("Fixture").unwrap();
+    assert!(controls.loaded);
+    assert_eq!(controls.identity.as_deref(), Some("Fixture Player"));
+    assert!(controls.can_raise && controls.can_seek_now() && controls.can_toggle_playing());
+    assert_eq!(controls.shuffle, Some(false));
+    assert_eq!(controls.loop_status, Some(LoopStatus::None));
+    assert_eq!(controls.volume, Some(0.4));
+    client.set_shuffle("Fixture", true).unwrap();
+    client.set_loop_status("Fixture", LoopStatus::Playlist).unwrap();
+    let updated_controls = client.controls("Fixture").unwrap();
+    assert_eq!(updated_controls.shuffle, Some(true));
+    assert_eq!(updated_controls.loop_status, Some(LoopStatus::Playlist));
+    client.set_loop_status("Fixture", LoopStatus::Track).unwrap();
+    assert_eq!(client.controls("Fixture").unwrap().loop_status, Some(LoopStatus::Track));
+
     // invalid input and missing players stay errors, not panics
     assert!(client.metadata("bad instance!").is_err());
     assert!(client.set_volume("Fixture", 1.5).is_err());
     assert!(client.queue("missing").is_err());
+    assert!(client.controls("missing").is_err());
+    assert!(client.set_shuffle("missing", true).is_err());
+    assert!(client.set_loop_status("missing", LoopStatus::None).is_err());
 }

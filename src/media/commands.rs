@@ -3,7 +3,7 @@
 
 use crate::runner::{spawn_detached, CommandRunner};
 
-use super::sanitize_player_instance;
+use super::{sanitize_player_instance, LoopStatus};
 
 /// Runs one media helper command, returning stdout or `None` on failure.
 ///
@@ -91,6 +91,28 @@ pub fn seek_args(seconds: f64, instance: Option<&str>) -> Option<(String, Vec<St
     args.push("position".to_owned());
     args.push(format!("{seconds:.6}"));
     Some(("playerctl".to_owned(), args))
+}
+
+/// Allowlisted `playerctl shuffle On|Off` arguments.
+pub fn shuffle_args(enabled: bool, instance: Option<&str>) -> (String, Vec<String>) {
+    let mut args = Vec::new();
+    if let Some(instance) = instance.and_then(sanitize_player_instance) {
+        args.push(format!("--player={instance}"));
+    }
+    args.push("shuffle".to_owned());
+    args.push(if enabled { "On" } else { "Off" }.to_owned());
+    ("playerctl".to_owned(), args)
+}
+
+/// Allowlisted `playerctl loop None|Track|Playlist` arguments.
+pub fn loop_args(status: LoopStatus, instance: Option<&str>) -> (String, Vec<String>) {
+    let mut args = Vec::new();
+    if let Some(instance) = instance.and_then(sanitize_player_instance) {
+        args.push(format!("--player={instance}"));
+    }
+    args.push("loop".to_owned());
+    args.push(status.as_mpris_str().to_owned());
+    ("playerctl".to_owned(), args)
 }
 
 /// Arguments for the `org.mpris.MediaPlayer2.Raise` D-Bus call.

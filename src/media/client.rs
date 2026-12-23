@@ -9,8 +9,9 @@ use zbus::zvariant::{ObjectPath, OwnedValue};
 use crate::ServiceError;
 
 use super::{
-    clean_art_url, clean_field, owned_value_artist, owned_value_string, parse_playback_state,
-    queue_from_mpris_metadata, sanitize_player_instance, MediaStatus, PlayerSummary, QueueEntry,
+    clean_art_url, clean_field, controls_from_mpris_props, owned_value_artist,
+    owned_value_string, parse_playback_state, queue_from_mpris_metadata, sanitize_player_instance,
+    LoopStatus, MediaControls, MediaStatus, PlayerSummary, QueueEntry,
 };
 
 /// Best-effort queue query on the session bus. Returns an empty queue when
@@ -227,6 +228,75 @@ impl MprisClient {
         self.get_property(&instance, PLAYER_IFACE, "Volume")?
             .downcast_ref::<f64>()
             .map_err(|err| ServiceError::InvalidOutput(format!("volume: {err}")))
+    }
+
+    /// Reads capability flags, identity, volume, shuffle and loop status in one pair of `GetAll` calls.
+    pub fn controls(&self, instance: &str) -> Result<MediaControls, ServiceError> {
+        let instance = sanitize_player_instance(instance)
+            .ok_or_else(|| ServiceError::InvalidArgument(format!("invalid player `{instance}`")))?;
+        let root = self.get_all(&instance, ROOT_IFACE).unwrap_or_default();
+        let player = self.get_all(&instance, PLAYER_IFACE)?;
+        Ok(controls_from_mpris_props(&root, &player))
+    }
+
+    /// Sets `org.mpris.MediaPlayer2.Player.Shuffle`.
+    pub fn set_shuffle(&self, instance: &str, enabled: bool) -> Result<(), ServiceError> {
+        let instance = sanitize_player_instance(instance)
+            .ok_or_else(|| ServiceError::InvalidArgument(format!("invalid player `{instance}`")))?;
+        self.player_proxy(&instance)?
+            .set_property("Shuffle", enabled)
+            .map_err(dbus_error)
+    }
+
+    /// Sets `org.mpris.MediaPlayer2.Player.LoopStatus`.
+    pub fn set_loop_status(
+        &self,
+        instance: &str,
+        status: LoopStatus,
+    ) -> Result<(), ServiceError> {
+        let instance = sanitize_player_instance(instance)
+            .ok_or_else(|| ServiceError::InvalidArgument(format!("invalid player `{instance}`")))?;
+        self.player_proxy(&instance)?
+            .set_property("LoopStatus", status.as_mpris_str())
+            .map_err(dbus_error)
+    }
+
+    /// Resolves the unique D-Bus name owning `org.mpris.MediaPlayer2.{instance}`.
+    pub fn name_owner(&self, instance: &str) -> Result<String, ServiceError> {
+        let instance = sanitize_player_instance(instance)
+            .ok_or_else(|| ServiceError::InvalidArgument(format!("invalid player `{instance}`")))?;
+        let bus = zbus::blocking::fdo::DBusProxy::new(&self.connection).map_err(dbus_error)?;
+        let well_known = format!("org.mpris.MediaPlayer2.{instance}");
+        let name = zbus::names::BusName::try_from(well_known.as_str()).map_err(dbus_error)?;
+        bus.get_name_owner(name)
+            .map(|owner| owner.as_str().to_owned())
+            .map_err(dbus_error)
+    }
+
+    fn get_all(
+        &self,
+        instance: &str,
+        interface: &str,
+    ) -> Result<HashMap<String, OwnedValue>, ServiceError> {
+        let destination = format!("org.mpris.MediaPlayer2.{instance}");
+        let proxy = Proxy::new(
+            &self.connection,
+            destination.as_str(),
+            PLAYER_PATH,
+            PROPERTIES_IFACE,
+        )
+        .map_err(dbus_error)?;
+        let raw: HashMap<String, OwnedValue> = proxy
+            .call("GetAll", &(interface,))
+            .map_err(dbus_error)?;
+        let mut out = HashMap::with_capacity(raw.len());
+        for (key, value) in raw {
+            let inner = unwrapped(&value);
+            if let Ok(owned) = OwnedValue::try_from(inner.clone()) {
+                out.insert(key, owned);
+            }
+        }
+        Ok(out)
     }
 
     /// Calls `org.mpris.MediaPlayer2.Raise` on the player's root object.

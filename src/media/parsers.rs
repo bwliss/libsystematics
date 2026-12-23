@@ -6,9 +6,85 @@ use std::collections::HashMap;
 use zbus::zvariant::OwnedValue;
 
 use super::{
-    MediaStatus, PlaybackState, PlayerSummary, QueueEntry, MAX_ART_URL_FIELD, MAX_PLAYER_LIST,
-    MAX_QUEUE_ENTRIES, MAX_TEXT_FIELD,
+    LoopStatus, MediaControls, MediaStatus, PlaybackState, PlayerSummary, QueueEntry,
+    MAX_ART_URL_FIELD, MAX_PLAYER_LIST, MAX_QUEUE_ENTRIES, MAX_TEXT_FIELD,
 };
+
+/// Parses an MPRIS `LoopStatus` string (`None`, `Track`, or `Playlist`).
+pub fn parse_loop_status(value: &str) -> Option<LoopStatus> {
+    LoopStatus::parse(value)
+}
+
+/// Parses a `playerctl shuffle` status line (`On`, `Off`, `true`, `false`).
+pub fn parse_shuffle_state(value: &str) -> Option<bool> {
+    let trimmed = value.trim();
+    if trimmed.eq_ignore_ascii_case("On") || trimmed.eq_ignore_ascii_case("true") {
+        Some(true)
+    } else if trimmed.eq_ignore_ascii_case("Off") || trimmed.eq_ignore_ascii_case("false") {
+        Some(false)
+    } else {
+        None
+    }
+}
+
+fn owned_bool(value: &OwnedValue) -> Option<bool> {
+    value.downcast_ref::<bool>().ok()
+}
+
+fn owned_f64(value: &OwnedValue) -> Option<f64> {
+    value
+        .downcast_ref::<f64>()
+        .ok()
+        .filter(|v| v.is_finite())
+}
+
+/// Extracts capability flags, identity, volume, shuffle and loop status from
+/// MPRIS root (`org.mpris.MediaPlayer2`) and player (`...Player`) property maps.
+pub fn controls_from_mpris_props(
+    root: &HashMap<String, OwnedValue>,
+    player: &HashMap<String, OwnedValue>,
+) -> MediaControls {
+    let identity = root
+        .get("Identity")
+        .map(owned_value_string)
+        .map(|value| clean_field(value.trim()))
+        .filter(|value| !value.is_empty());
+    let can_raise = root.get("CanRaise").and_then(owned_bool).unwrap_or(false);
+    let can_play = player.get("CanPlay").and_then(owned_bool).unwrap_or(false);
+    let can_pause = player.get("CanPause").and_then(owned_bool).unwrap_or(false);
+    let can_go_next = player.get("CanGoNext").and_then(owned_bool).unwrap_or(false);
+    let can_go_previous = player
+        .get("CanGoPrevious")
+        .and_then(owned_bool)
+        .unwrap_or(false);
+    let can_seek = player.get("CanSeek").and_then(owned_bool).unwrap_or(false);
+    let can_control = player.get("CanControl").and_then(owned_bool).unwrap_or(
+        can_play || can_pause || can_go_next || can_go_previous || can_seek,
+    );
+    let volume = player
+        .get("Volume")
+        .and_then(owned_f64)
+        .map(|v| v.clamp(0.0, 1.0));
+    let shuffle = player.get("Shuffle").and_then(owned_bool);
+    let loop_status = player
+        .get("LoopStatus")
+        .map(owned_value_string)
+        .and_then(|value| parse_loop_status(&value));
+    MediaControls {
+        identity,
+        can_control,
+        can_play,
+        can_pause,
+        can_go_next,
+        can_go_previous,
+        can_seek,
+        can_raise,
+        volume,
+        shuffle,
+        loop_status,
+        loaded: true,
+    }
+}
 
 /// Maps an MPRIS playback status string to the two states the shell draws.
 pub fn parse_playback_state(value: &str) -> Option<PlaybackState> {

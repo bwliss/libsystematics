@@ -26,6 +26,127 @@ pub enum PlaybackState {
     Paused,
 }
 
+/// Repeat mode reported by `org.mpris.MediaPlayer2.Player.LoopStatus`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum LoopStatus {
+    #[default]
+    None,
+    Track,
+    Playlist,
+}
+
+impl LoopStatus {
+    pub fn parse(value: &str) -> Option<Self> {
+        let trimmed = value.trim();
+        if trimmed.eq_ignore_ascii_case("None") {
+            Some(Self::None)
+        } else if trimmed.eq_ignore_ascii_case("Track") {
+            Some(Self::Track)
+        } else if trimmed.eq_ignore_ascii_case("Playlist") {
+            Some(Self::Playlist)
+        } else {
+            None
+        }
+    }
+
+    pub const fn as_mpris_str(self) -> &'static str {
+        match self {
+            Self::None => "None",
+            Self::Track => "Track",
+            Self::Playlist => "Playlist",
+        }
+    }
+
+    /// Lucid cycle order (`Mpris.qml`): None -> Playlist -> Track -> None.
+    pub const fn next(self) -> Self {
+        match self {
+            Self::None => Self::Playlist,
+            Self::Playlist => Self::Track,
+            Self::Track => Self::None,
+        }
+    }
+}
+
+/// Live MPRIS capability flags, identity and mutable control state.
+/// Optional fields are `None` when the player does not expose that property.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct MediaControls {
+    pub identity: Option<String>,
+    pub can_control: bool,
+    pub can_play: bool,
+    pub can_pause: bool,
+    pub can_go_next: bool,
+    pub can_go_previous: bool,
+    pub can_seek: bool,
+    pub can_raise: bool,
+    pub volume: Option<f64>,
+    pub shuffle: Option<bool>,
+    pub loop_status: Option<LoopStatus>,
+    /// True once a real MPRIS `GetAll` response populated these fields.
+    pub loaded: bool,
+}
+
+impl MediaControls {
+    /// Optimistic transport before the first D-Bus query resolves; optional
+    /// controls stay `None` so unsupported buttons never flash in.
+    pub fn pending() -> Self {
+        Self {
+            identity: None,
+            can_control: true,
+            can_play: true,
+            can_pause: true,
+            can_go_next: true,
+            can_go_previous: true,
+            can_seek: true,
+            can_raise: false,
+            volume: None,
+            shuffle: None,
+            loop_status: None,
+            loaded: false,
+        }
+    }
+
+    pub fn can_toggle_playing(&self) -> bool {
+        self.can_control && (self.can_play || self.can_pause)
+    }
+
+    pub fn can_go_previous_now(&self) -> bool {
+        self.can_control && self.can_go_previous
+    }
+
+    pub fn can_go_next_now(&self) -> bool {
+        self.can_control && self.can_go_next
+    }
+
+    pub fn can_seek_now(&self) -> bool {
+        self.can_control && self.can_seek
+    }
+
+    pub fn shuffle_supported(&self) -> bool {
+        self.shuffle.is_some()
+    }
+
+    pub fn loop_supported(&self) -> bool {
+        self.loop_status.is_some()
+    }
+
+    pub fn volume_supported(&self) -> bool {
+        self.volume.is_some()
+    }
+
+    pub fn can_set_shuffle(&self) -> bool {
+        self.can_control && self.shuffle.is_some()
+    }
+
+    pub fn can_set_loop(&self) -> bool {
+        self.can_control && self.loop_status.is_some()
+    }
+
+    pub fn can_set_volume(&self) -> bool {
+        self.can_control && self.volume.is_some()
+    }
+}
+
 /// One player's media snapshot.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MediaStatus {
