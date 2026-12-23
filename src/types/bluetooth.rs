@@ -6,6 +6,8 @@
 pub struct BluetoothStatus {
     pub powered: bool,
     pub connected: usize,
+    /// Currently connected devices (name/address), populated when powered.
+    pub devices: Vec<BluetoothDevice>,
 }
 
 /// One Bluetooth device from `bluetoothctl devices`.

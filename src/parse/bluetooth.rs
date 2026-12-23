@@ -42,8 +42,15 @@ pub fn parse_bluetooth_devices(output: &str, connected: bool) -> Vec<BluetoothDe
 /// Converts a Bluetooth device list into the compact shell snapshot.
 pub fn bluetooth_status_from(show: Option<&str>, connected: Option<&str>) -> Option<BluetoothStatus> {
     let powered = parse_bluetooth_show(show?)?;
+    let devices: Vec<BluetoothDevice> = if powered {
+        connected.map_or_else(Vec::new, |c| parse_bluetooth_devices(c, true))
+    } else {
+        Vec::new()
+    };
+    let connected_count = devices.len();
     Some(BluetoothStatus {
         powered,
-        connected: if powered { connected.map(parse_connected_devices).unwrap_or(0) } else { 0 },
+        connected: connected_count,
+        devices,
     })
 }

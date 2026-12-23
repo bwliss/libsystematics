@@ -43,15 +43,16 @@ impl BluetoothService for BluetoothctlService {
         let show = self.runner.run("bluetoothctl", &["show"])?;
         let powered = parse::parse_bluetooth_show(&show)
             .ok_or_else(|| ServiceError::InvalidOutput("bluetoothctl show".into()))?;
-        let connected = if powered {
+        let devices = if powered {
             self.runner
                 .run("bluetoothctl", &["devices", "Connected"])
-                .map(|out| parse::parse_connected_devices(&out))
-                .unwrap_or(0)
+                .map(|out| parse::parse_bluetooth_devices(&out, true))
+                .unwrap_or_default()
         } else {
-            0
+            Vec::new()
         };
-        Ok(BluetoothStatus { powered, connected })
+        let connected = devices.len();
+        Ok(BluetoothStatus { powered, connected, devices })
     }
     async fn devices(&self, connected_only: bool) -> Result<Vec<BluetoothDevice>, ServiceError> {
         let args: &[&str] = if connected_only { &["devices", "Connected"] } else { &["devices"] };
