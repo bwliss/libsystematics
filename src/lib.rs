@@ -3,6 +3,7 @@
 
 pub mod error;
 pub mod media;
+pub mod pam;
 pub mod parse;
 pub mod runner;
 pub mod services;
