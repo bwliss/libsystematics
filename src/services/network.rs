@@ -12,11 +12,17 @@ pub struct NetworkManagerService {
 }
 
 impl Default for NetworkManagerService {
-    fn default() -> Self { Self { runner: SharedRunner::process() } }
+    fn default() -> Self {
+        Self {
+            runner: SharedRunner::process(),
+        }
+    }
 }
 
 impl NetworkManagerService {
-    pub fn new(runner: SharedRunner) -> Self { Self { runner } }
+    pub fn new(runner: SharedRunner) -> Self {
+        Self { runner }
+    }
 }
 
 #[async_trait]
@@ -27,7 +33,10 @@ pub trait NetworkService: Send + Sync {
 #[async_trait]
 impl NetworkService for NetworkManagerService {
     async fn status(&self) -> Result<Option<NetworkStatus>, ServiceError> {
-        let devices = match self.runner.run("nmcli", &["-t", "-f", "DEVICE,TYPE,STATE,CONNECTION", "device"]) {
+        let devices = match self.runner.run(
+            "nmcli",
+            &["-t", "-f", "DEVICE,TYPE,STATE,CONNECTION", "device"],
+        ) {
             Ok(output) => output,
             Err(ServiceError::Unavailable(_)) => return Ok(None),
             Err(err) => return Err(err),
@@ -37,7 +46,16 @@ impl NetworkService for NetworkManagerService {
         if status.connected && status.kind == NetworkKind::Wifi {
             if let Ok(signal) = self.runner.run(
                 "nmcli",
-                &["-t", "-f", "IN-USE,SIGNAL", "device", "wifi", "list", "--rescan", "no"],
+                &[
+                    "-t",
+                    "-f",
+                    "IN-USE,SIGNAL",
+                    "device",
+                    "wifi",
+                    "list",
+                    "--rescan",
+                    "no",
+                ],
             ) {
                 if let Some(signal) = parse::parse_wifi_signal(&signal) {
                     status.signal = signal;

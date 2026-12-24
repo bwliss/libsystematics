@@ -12,5 +12,8 @@ pub fn parse_wpctl(output: &str) -> Option<AudioStatus> {
         return None;
     }
     let volume_percent = (value * 100.0).round().clamp(0.0, 100.0) as u8;
-    Some(AudioStatus { volume_percent, muted: line.contains("[MUTED]") })
+    Some(AudioStatus {
+        volume_percent,
+        muted: line.contains("[MUTED]"),
+    })
 }

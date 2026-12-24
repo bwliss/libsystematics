@@ -5,8 +5,8 @@ use std::io::Read;
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
-use crate::ServiceError;
 use super::CommandRunner;
+use crate::ServiceError;
 
 /// Maximum stdout accepted from a local helper command.
 pub const MAX_OUTPUT_BYTES: usize = 256 * 1024;
@@ -21,7 +21,9 @@ pub struct ProcessRunner {
 
 impl ProcessRunner {
     pub fn new() -> Self {
-        Self { timeout: DEFAULT_TIMEOUT }
+        Self {
+            timeout: DEFAULT_TIMEOUT,
+        }
     }
 
     pub fn with_timeout(timeout: Duration) -> Self {

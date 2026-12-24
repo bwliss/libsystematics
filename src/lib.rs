@@ -11,7 +11,7 @@ pub mod tray;
 pub mod types;
 
 pub use error::ServiceError;
-pub use runner::{CommandRunner, ProcessRunner, SharedRunner, closure_runner};
+pub use runner::{closure_runner, CommandRunner, ProcessRunner, SharedRunner};
 pub use services::{
     AudioService, BatteryService, BluetoothService, BluetoothctlService, BrightnessService,
     NetworkManagerService, NetworkService, NmcliWifi, PowerProfileService, PowerProfilesService,

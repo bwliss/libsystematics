@@ -51,7 +51,10 @@ fn player_discovery_deduplicates_and_selects_preferred_player() {
         }
     });
     assert_eq!(
-        collected.iter().map(|p| p.instance.as_str()).collect::<Vec<_>>(),
+        collected
+            .iter()
+            .map(|p| p.instance.as_str())
+            .collect::<Vec<_>>(),
         vec!["mpv", "vlc"]
     );
 
@@ -65,9 +68,8 @@ fn player_discovery_deduplicates_and_selects_preferred_player() {
 
 #[test]
 fn queue_parses_playerctl_and_mpris_metadata() {
-    let entries = parse_queue_output(
-        "First\tArtist\tart=file:///tmp/a.jpg\tlen=180000000\nSecond\t\n",
-    );
+    let entries =
+        parse_queue_output("First\tArtist\tart=file:///tmp/a.jpg\tlen=180000000\nSecond\t\n");
     assert_eq!(entries.len(), 2);
     assert_eq!(entries[0].art_url.as_deref(), Some("file:///tmp/a.jpg"));
     assert_eq!(entries[0].length_ms, Some(180_000));
@@ -112,7 +114,10 @@ fn wheel_steps_accumulate_and_clamp() {
         wheel_volume_step(&mut acc, 0.5, 50),
         Some(WheelCommand::PlayerVolume(55))
     );
-    assert_eq!(WheelCommand::PlayerSeekMs(12_345).args(), ["position", "12.345"]);
+    assert_eq!(
+        WheelCommand::PlayerSeekMs(12_345).args(),
+        ["position", "12.345"]
+    );
 }
 
 #[test]
@@ -127,7 +132,10 @@ fn loop_status_cycles_like_lucid_and_parses_strictly() {
     assert_eq!(parse_shuffle_state("On"), Some(true));
     assert_eq!(parse_shuffle_state("off"), Some(false));
     assert_eq!(parse_shuffle_state("maybe"), None);
-    assert_eq!(shuffle_args(true, Some("spotify")).1, ["--player=spotify", "shuffle", "On"]);
+    assert_eq!(
+        shuffle_args(true, Some("spotify")).1,
+        ["--player=spotify", "shuffle", "On"]
+    );
     assert_eq!(shuffle_args(false, None).1, ["shuffle", "Off"]);
     assert_eq!(
         loop_args(LoopStatus::Track, Some("vlc")).1,
@@ -138,7 +146,10 @@ fn loop_status_cycles_like_lucid_and_parses_strictly() {
 #[test]
 fn controls_from_mpris_props_honours_missing_and_readonly_capabilities() {
     let mut root = HashMap::new();
-    root.insert("Identity".to_owned(), OwnedValue::try_from(Value::from("Spotify")).unwrap());
+    root.insert(
+        "Identity".to_owned(),
+        OwnedValue::try_from(Value::from("Spotify")).unwrap(),
+    );
     root.insert("CanRaise".to_owned(), OwnedValue::from(true));
 
     let mut player = HashMap::new();

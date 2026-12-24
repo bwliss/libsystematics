@@ -12,11 +12,17 @@ pub struct WpctlAudio {
 }
 
 impl Default for WpctlAudio {
-    fn default() -> Self { Self { runner: SharedRunner::process() } }
+    fn default() -> Self {
+        Self {
+            runner: SharedRunner::process(),
+        }
+    }
 }
 
 impl WpctlAudio {
-    pub fn new(runner: SharedRunner) -> Self { Self { runner } }
+    pub fn new(runner: SharedRunner) -> Self {
+        Self { runner }
+    }
 }
 
 #[async_trait]
@@ -31,24 +37,52 @@ pub trait AudioService: Send + Sync {
 #[async_trait]
 impl AudioService for WpctlAudio {
     async fn output(&self) -> Result<AudioStatus, ServiceError> {
-        let out = self.runner.run("wpctl", &["get-volume", "@DEFAULT_AUDIO_SINK@"])?;
-        parse::parse_wpctl(&out).ok_or_else(|| ServiceError::InvalidOutput("wpctl sink volume".into()))
+        let out = self
+            .runner
+            .run("wpctl", &["get-volume", "@DEFAULT_AUDIO_SINK@"])?;
+        parse::parse_wpctl(&out)
+            .ok_or_else(|| ServiceError::InvalidOutput("wpctl sink volume".into()))
     }
     async fn input(&self) -> Result<AudioStatus, ServiceError> {
-        let out = self.runner.run("wpctl", &["get-volume", "@DEFAULT_AUDIO_SOURCE@"])?;
-        parse::parse_wpctl(&out).ok_or_else(|| ServiceError::InvalidOutput("wpctl source volume".into()))
+        let out = self
+            .runner
+            .run("wpctl", &["get-volume", "@DEFAULT_AUDIO_SOURCE@"])?;
+        parse::parse_wpctl(&out)
+            .ok_or_else(|| ServiceError::InvalidOutput("wpctl source volume".into()))
     }
     async fn set_output_volume(&self, percent: u8) -> Result<(), ServiceError> {
         if percent > 100 {
-            return Err(ServiceError::InvalidArgument(format!("volume {percent}% exceeds 100%")));
+            return Err(ServiceError::InvalidArgument(format!(
+                "volume {percent}% exceeds 100%"
+            )));
         }
         let value = format!("{percent}%");
-        self.runner.run("wpctl", &["set-volume", "@DEFAULT_AUDIO_SINK@", &value]).map(|_| ())
+        self.runner
+            .run("wpctl", &["set-volume", "@DEFAULT_AUDIO_SINK@", &value])
+            .map(|_| ())
     }
     async fn set_output_muted(&self, muted: bool) -> Result<(), ServiceError> {
-        self.runner.run("wpctl", &["set-mute", "@DEFAULT_AUDIO_SINK@", if muted { "1" } else { "0" }]).map(|_| ())
+        self.runner
+            .run(
+                "wpctl",
+                &[
+                    "set-mute",
+                    "@DEFAULT_AUDIO_SINK@",
+                    if muted { "1" } else { "0" },
+                ],
+            )
+            .map(|_| ())
     }
     async fn set_input_muted(&self, muted: bool) -> Result<(), ServiceError> {
-        self.runner.run("wpctl", &["set-mute", "@DEFAULT_AUDIO_SOURCE@", if muted { "1" } else { "0" }]).map(|_| ())
+        self.runner
+            .run(
+                "wpctl",
+                &[
+                    "set-mute",
+                    "@DEFAULT_AUDIO_SOURCE@",
+                    if muted { "1" } else { "0" },
+                ],
+            )
+            .map(|_| ())
     }
 }

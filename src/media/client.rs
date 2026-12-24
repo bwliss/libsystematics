@@ -9,9 +9,9 @@ use zbus::zvariant::{ObjectPath, OwnedValue};
 use crate::ServiceError;
 
 use super::{
-    clean_art_url, clean_field, controls_from_mpris_props, owned_value_artist,
-    owned_value_string, parse_playback_state, queue_from_mpris_metadata, sanitize_player_instance,
-    LoopStatus, MediaControls, MediaStatus, PlayerSummary, QueueEntry,
+    clean_art_url, clean_field, controls_from_mpris_props, owned_value_artist, owned_value_string,
+    parse_playback_state, queue_from_mpris_metadata, sanitize_player_instance, LoopStatus,
+    MediaControls, MediaStatus, PlayerSummary, QueueEntry,
 };
 
 /// Best-effort queue query on the session bus. Returns an empty queue when
@@ -61,7 +61,9 @@ pub struct MprisClient {
 
 impl MprisClient {
     pub fn session() -> Result<Self, ServiceError> {
-        Ok(Self { connection: Connection::session().map_err(dbus_error)? })
+        Ok(Self {
+            connection: Connection::session().map_err(dbus_error)?,
+        })
     }
 
     pub fn new(connection: Connection) -> Self {
@@ -96,7 +98,12 @@ impl MprisClient {
                 .ok()
                 .and_then(|value| String::try_from(value).ok())
                 .and_then(|value| parse_playback_state(&value));
-            out.push(PlayerSummary { instance, name, status, ..PlayerSummary::default() });
+            out.push(PlayerSummary {
+                instance,
+                name,
+                status,
+                ..PlayerSummary::default()
+            });
         }
         Ok(out)
     }
@@ -142,7 +149,15 @@ impl MprisClient {
             .map(|value| clean_field(&value))
             .filter(|value| !value.is_empty())
             .unwrap_or(instance);
-        Ok(Some(MediaStatus { player, status, title, artist, art_url, position_ms, length_ms }))
+        Ok(Some(MediaStatus {
+            player,
+            status,
+            title,
+            artist,
+            art_url,
+            position_ms,
+            length_ms,
+        }))
     }
 
     /// Reads the player's `org.mpris.MediaPlayer2.TrackList`.
@@ -203,8 +218,17 @@ impl MprisClient {
             .ok()
             .and_then(|value| metadata_map(&value).ok())
             .and_then(|map| map.get("mpris:trackid").cloned())
-            .and_then(|value| value.downcast_ref::<ObjectPath<'_>>().ok().map(|path| path.into_owned()))
-            .unwrap_or_else(|| ObjectPath::from_static_str(PLAYER_PATH).unwrap().into_owned());
+            .and_then(|value| {
+                value
+                    .downcast_ref::<ObjectPath<'_>>()
+                    .ok()
+                    .map(|path| path.into_owned())
+            })
+            .unwrap_or_else(|| {
+                ObjectPath::from_static_str(PLAYER_PATH)
+                    .unwrap()
+                    .into_owned()
+            });
         proxy
             .call::<_, _, ()>("SetPosition", &(track, (position_ms * 1000) as i64))
             .map_err(dbus_error)
@@ -213,7 +237,9 @@ impl MprisClient {
     /// Sets MPRIS volume in the 0.0..=1.0 range.
     pub fn set_volume(&self, instance: &str, volume: f64) -> Result<(), ServiceError> {
         if !volume.is_finite() || !(0.0..=1.0).contains(&volume) {
-            return Err(ServiceError::InvalidArgument(format!("volume {volume} out of range")));
+            return Err(ServiceError::InvalidArgument(format!(
+                "volume {volume} out of range"
+            )));
         }
         let instance = sanitize_player_instance(instance)
             .ok_or_else(|| ServiceError::InvalidArgument(format!("invalid player `{instance}`")))?;
@@ -249,11 +275,7 @@ impl MprisClient {
     }
 
     /// Sets `org.mpris.MediaPlayer2.Player.LoopStatus`.
-    pub fn set_loop_status(
-        &self,
-        instance: &str,
-        status: LoopStatus,
-    ) -> Result<(), ServiceError> {
+    pub fn set_loop_status(&self, instance: &str, status: LoopStatus) -> Result<(), ServiceError> {
         let instance = sanitize_player_instance(instance)
             .ok_or_else(|| ServiceError::InvalidArgument(format!("invalid player `{instance}`")))?;
         self.player_proxy(&instance)?
@@ -286,9 +308,8 @@ impl MprisClient {
             PROPERTIES_IFACE,
         )
         .map_err(dbus_error)?;
-        let raw: HashMap<String, OwnedValue> = proxy
-            .call("GetAll", &(interface,))
-            .map_err(dbus_error)?;
+        let raw: HashMap<String, OwnedValue> =
+            proxy.call("GetAll", &(interface,)).map_err(dbus_error)?;
         let mut out = HashMap::with_capacity(raw.len());
         for (key, value) in raw {
             let inner = unwrapped(&value);
@@ -335,8 +356,13 @@ impl MprisClient {
 
     fn player_proxy(&self, instance: &str) -> Result<Proxy<'static>, ServiceError> {
         let destination = format!("org.mpris.MediaPlayer2.{instance}");
-        Proxy::new_owned(self.connection.clone(), destination, PLAYER_PATH, PLAYER_IFACE)
-            .map_err(dbus_error)
+        Proxy::new_owned(
+            self.connection.clone(),
+            destination,
+            PLAYER_PATH,
+            PLAYER_IFACE,
+        )
+        .map_err(dbus_error)
     }
 
     fn call_player<T: zbus::zvariant::Type + zbus::export::serde::Serialize + std::fmt::Debug>(
@@ -352,7 +378,12 @@ impl MprisClient {
             .map_err(dbus_error)
     }
 
-    fn get_property(&self, instance: &str, interface: &str, name: &str) -> Result<OwnedValue, ServiceError> {
+    fn get_property(
+        &self,
+        instance: &str,
+        interface: &str,
+        name: &str,
+    ) -> Result<OwnedValue, ServiceError> {
         let destination = format!("org.mpris.MediaPlayer2.{instance}");
         let proxy = Proxy::new(
             &self.connection,

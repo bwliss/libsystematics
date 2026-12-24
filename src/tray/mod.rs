@@ -287,10 +287,7 @@ mod tests {
         OwnedValue::try_from(value).expect("owned value")
     }
 
-    fn test_props(
-        label: &'static str,
-        extra: Vec<(&'static str, OwnedValue)>,
-    ) -> Value<'static> {
+    fn test_props(label: &'static str, extra: Vec<(&'static str, OwnedValue)>) -> Value<'static> {
         let mut map: HashMap<String, OwnedValue> = HashMap::new();
         map.insert("label".to_owned(), test_prop(Value::from(label)));
         for (key, value) in extra {
@@ -299,11 +296,7 @@ mod tests {
         Value::from(OwnedValue::from(map))
     }
 
-    fn test_node(
-        id: i32,
-        props: Value<'static>,
-        children: Vec<Value<'static>>,
-    ) -> Value<'static> {
+    fn test_node(id: i32, props: Value<'static>, children: Vec<Value<'static>>) -> Value<'static> {
         let structure = zbus::zvariant::StructureBuilder::new()
             .add_field(id)
             .append_field(props)
@@ -335,10 +328,7 @@ mod tests {
         let submenu = test_node(2, test_props("More", Vec::new()), vec![child]);
         let separator = test_node(
             4,
-            test_props(
-                "",
-                vec![("type", test_prop(Value::from("separator")))],
-            ),
+            test_props("", vec![("type", test_prop(Value::from("separator")))]),
             Vec::new(),
         );
         let hidden = test_node(
@@ -367,7 +357,10 @@ mod tests {
         let bad = zbus::zvariant::StructureBuilder::new()
             .add_field("not-an-id")
             .append_field(test_props("Bad", Vec::new()))
-            .append_field(Value::Array(zbus::zvariant::Array::from(Vec::<Value<'static>>::new())))
+            .append_field(Value::Array(zbus::zvariant::Array::from(Vec::<
+                Value<'static>,
+            >::new(
+            ))))
             .build()
             .unwrap();
         let layout = test_layout(vec![Value::Structure(bad)]);
@@ -475,5 +468,4 @@ mod tests {
         assert_eq!(store.item(&reg.key()).unwrap().menu, None);
         assert!(!store.update_menu("missing", None));
     }
-
 }

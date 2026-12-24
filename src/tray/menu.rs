@@ -192,10 +192,7 @@ pub fn decode_menu_layout(revision: u32, value: &Value<'_>) -> Option<TrayMenu> 
             entries.push(entry);
         }
     }
-    Some(TrayMenu {
-        revision,
-        entries,
-    })
+    Some(TrayMenu { revision, entries })
 }
 
 pub async fn build_menu_proxy<'a>(
@@ -252,7 +249,11 @@ pub async fn run_menu_task(
         Err(_) => return,
     };
     if let Ok(menu) = fetch_menu_layout(&proxy).await {
-        if !events.send(RuntimeMessage::MenuUpdated { key: key.clone(), token, menu }) {
+        if !events.send(RuntimeMessage::MenuUpdated {
+            key: key.clone(),
+            token,
+            menu,
+        }) {
             return;
         }
     }
@@ -295,10 +296,7 @@ pub async fn handle_menu_event(
     match action {
         TrayAction::MenuAboutToShow => {
             let _ = proxy
-                .call::<_, _, ()>(
-                    "Event",
-                    &(0i32, "about-to-show", &data, timestamp),
-                )
+                .call::<_, _, ()>("Event", &(0i32, "about-to-show", &data, timestamp))
                 .await;
         }
         TrayAction::MenuActivate { id } => {

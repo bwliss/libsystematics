@@ -203,7 +203,10 @@ impl QueueModel {
 
     pub fn set_entries(&mut self, entries: Vec<QueueEntry>) {
         self.entries = entries;
-        if self.current.is_some_and(|index| index >= self.entries.len()) {
+        if self
+            .current
+            .is_some_and(|index| index >= self.entries.len())
+        {
             self.current = None;
         }
     }

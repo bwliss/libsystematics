@@ -12,17 +12,29 @@ pub struct BluetoothctlService {
 }
 
 impl Default for BluetoothctlService {
-    fn default() -> Self { Self { runner: SharedRunner::process() } }
+    fn default() -> Self {
+        Self {
+            runner: SharedRunner::process(),
+        }
+    }
 }
 
 impl BluetoothctlService {
-    pub fn new(runner: SharedRunner) -> Self { Self { runner } }
+    pub fn new(runner: SharedRunner) -> Self {
+        Self { runner }
+    }
 }
 
 fn validate_mac(mac: &str) -> Result<(), ServiceError> {
     let parts: Vec<&str> = mac.split(':').collect();
-    if parts.len() != 6 || parts.iter().any(|p| p.len() != 2 || !p.chars().all(|c| c.is_ascii_hexdigit())) {
-        return Err(ServiceError::InvalidArgument(format!("invalid Bluetooth address `{mac}`")));
+    if parts.len() != 6
+        || parts
+            .iter()
+            .any(|p| p.len() != 2 || !p.chars().all(|c| c.is_ascii_hexdigit()))
+    {
+        return Err(ServiceError::InvalidArgument(format!(
+            "invalid Bluetooth address `{mac}`"
+        )));
     }
     Ok(())
 }
@@ -52,22 +64,38 @@ impl BluetoothService for BluetoothctlService {
             Vec::new()
         };
         let connected = devices.len();
-        Ok(BluetoothStatus { powered, connected, devices })
+        Ok(BluetoothStatus {
+            powered,
+            connected,
+            devices,
+        })
     }
     async fn devices(&self, connected_only: bool) -> Result<Vec<BluetoothDevice>, ServiceError> {
-        let args: &[&str] = if connected_only { &["devices", "Connected"] } else { &["devices"] };
+        let args: &[&str] = if connected_only {
+            &["devices", "Connected"]
+        } else {
+            &["devices"]
+        };
         let out = self.runner.run("bluetoothctl", args)?;
         let mut devices = parse::parse_bluetooth_devices(&out, connected_only);
         if !connected_only {
-            let powered = self.runner.run("bluetoothctl", &["show"]).ok()
+            let powered = self
+                .runner
+                .run("bluetoothctl", &["show"])
+                .ok()
                 .and_then(|show| parse::parse_bluetooth_show(&show))
                 .unwrap_or(false);
             if powered {
                 if let Ok(connected) = self.runner.run("bluetoothctl", &["devices", "Connected"]) {
                     let connected_macs: std::collections::HashSet<String> =
-                        parse::parse_bluetooth_devices(&connected, true).into_iter().map(|d| d.mac).collect();
+                        parse::parse_bluetooth_devices(&connected, true)
+                            .into_iter()
+                            .map(|d| d.mac)
+                            .collect();
                     for device in &mut devices {
-                        if connected_macs.contains(&device.mac) { device.connected = true; }
+                        if connected_macs.contains(&device.mac) {
+                            device.connected = true;
+                        }
                     }
                 }
             }
@@ -75,7 +103,12 @@ impl BluetoothService for BluetoothctlService {
         Ok(devices)
     }
     async fn set_power(&self, powered: bool) -> Result<(), ServiceError> {
-        self.runner.run("bluetoothctl", &["power", if powered { "on" } else { "off" }]).map(|_| ())
+        self.runner
+            .run(
+                "bluetoothctl",
+                &["power", if powered { "on" } else { "off" }],
+            )
+            .map(|_| ())
     }
     async fn pair(&self, mac: &str) -> Result<(), ServiceError> {
         validate_mac(mac)?;
@@ -83,10 +116,14 @@ impl BluetoothService for BluetoothctlService {
     }
     async fn connect(&self, mac: &str) -> Result<(), ServiceError> {
         validate_mac(mac)?;
-        self.runner.run("bluetoothctl", &["connect", mac]).map(|_| ())
+        self.runner
+            .run("bluetoothctl", &["connect", mac])
+            .map(|_| ())
     }
     async fn disconnect(&self, mac: &str) -> Result<(), ServiceError> {
         validate_mac(mac)?;
-        self.runner.run("bluetoothctl", &["disconnect", mac]).map(|_| ())
+        self.runner
+            .run("bluetoothctl", &["disconnect", mac])
+            .map(|_| ())
     }
 }

@@ -21,7 +21,10 @@ impl TrayRegistration {
         if input.is_empty() || input.len() > MAX_REGISTRATION_LEN {
             return None;
         }
-        if input.chars().any(|ch| ch.is_control() || ch.is_whitespace()) {
+        if input
+            .chars()
+            .any(|ch| ch.is_control() || ch.is_whitespace())
+        {
             return None;
         }
         match input.find('/') {
@@ -511,7 +514,11 @@ impl TrayStore {
     /// Replace an existing item in place, or append it if unknown and under
     /// the item cap. Returns whether the snapshot actually changed.
     pub fn update_item(&mut self, item: TrayItem) -> bool {
-        if let Some(existing) = self.items.iter_mut().find(|existing| existing.key == item.key) {
+        if let Some(existing) = self
+            .items
+            .iter_mut()
+            .find(|existing| existing.key == item.key)
+        {
             if *existing == item {
                 return false;
             }
@@ -672,4 +679,3 @@ pub fn optional_text(value: Option<String>, max_bytes: usize) -> Option<String> 
         Some(bounded_text(trimmed, max_bytes))
     }
 }
-

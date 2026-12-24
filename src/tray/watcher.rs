@@ -19,7 +19,9 @@ pub struct WatcherIface {
 }
 
 pub fn lock_watcher(state: &Mutex<WatcherState>) -> MutexGuard<'_, WatcherState> {
-    state.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+    state
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
 #[zbus::interface(name = "org.kde.StatusNotifierWatcher")]
@@ -30,7 +32,9 @@ impl WatcherIface {
         #[zbus(signal_emitter)] emitter: zbus::object_server::SignalEmitter<'_>,
     ) -> zbus::fdo::Result<()> {
         let registration = TrayRegistration::parse(&service).ok_or_else(|| {
-            zbus::fdo::Error::InvalidArgs(format!("invalid StatusNotifierItem registration: {service}"))
+            zbus::fdo::Error::InvalidArgs(format!(
+                "invalid StatusNotifierItem registration: {service}"
+            ))
         })?;
         let normalized = registration.normalized();
         {
@@ -145,7 +149,6 @@ impl WatcherIface {
         emitter: zbus::object_server::SignalEmitter<'_>,
     ) -> zbus::Result<()>;
 }
-
 
 /// Thread-safe, single-producer/multi-consumer internal message channel built
 /// on std only so the tray runtime needs no extra async runtime dependency.

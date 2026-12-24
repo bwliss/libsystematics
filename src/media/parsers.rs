@@ -32,10 +32,7 @@ fn owned_bool(value: &OwnedValue) -> Option<bool> {
 }
 
 fn owned_f64(value: &OwnedValue) -> Option<f64> {
-    value
-        .downcast_ref::<f64>()
-        .ok()
-        .filter(|v| v.is_finite())
+    value.downcast_ref::<f64>().ok().filter(|v| v.is_finite())
 }
 
 /// Extracts capability flags, identity, volume, shuffle and loop status from
@@ -52,15 +49,19 @@ pub fn controls_from_mpris_props(
     let can_raise = root.get("CanRaise").and_then(owned_bool).unwrap_or(false);
     let can_play = player.get("CanPlay").and_then(owned_bool).unwrap_or(false);
     let can_pause = player.get("CanPause").and_then(owned_bool).unwrap_or(false);
-    let can_go_next = player.get("CanGoNext").and_then(owned_bool).unwrap_or(false);
+    let can_go_next = player
+        .get("CanGoNext")
+        .and_then(owned_bool)
+        .unwrap_or(false);
     let can_go_previous = player
         .get("CanGoPrevious")
         .and_then(owned_bool)
         .unwrap_or(false);
     let can_seek = player.get("CanSeek").and_then(owned_bool).unwrap_or(false);
-    let can_control = player.get("CanControl").and_then(owned_bool).unwrap_or(
-        can_play || can_pause || can_go_next || can_go_previous || can_seek,
-    );
+    let can_control = player
+        .get("CanControl")
+        .and_then(owned_bool)
+        .unwrap_or(can_play || can_pause || can_go_next || can_go_previous || can_seek);
     let volume = player
         .get("Volume")
         .and_then(owned_f64)
@@ -142,7 +143,15 @@ pub fn parse_playerctl_record(output: &str) -> Option<MediaStatus> {
         Some(extras) => parse_marked_extras(extras),
         None => (None, None, None),
     };
-    Some(MediaStatus { player, status, title, artist, art_url, position_ms, length_ms })
+    Some(MediaStatus {
+        player,
+        status,
+        title,
+        artist,
+        art_url,
+        position_ms,
+        length_ms,
+    })
 }
 
 pub fn parse_marked_extras(extras: &str) -> (Option<String>, Option<u64>, Option<u64>) {
@@ -250,7 +259,15 @@ pub fn parse_line_metadata(output: &str) -> Option<MediaStatus> {
     }
     let status = status?;
     let player = player.filter(|value| !value.is_empty())?;
-    Some(MediaStatus { player, status, title, artist, art_url, position_ms, length_ms })
+    Some(MediaStatus {
+        player,
+        status,
+        title,
+        artist,
+        art_url,
+        position_ms,
+        length_ms,
+    })
 }
 
 pub fn parse_us_raw(value: &str) -> Option<u64> {
@@ -288,7 +305,11 @@ pub fn clean_field(field: &str) -> String {
 }
 
 pub fn clean_field_bounded(field: &str, limit: usize) -> String {
-    field.chars().filter(|ch| !ch.is_control()).take(limit).collect()
+    field
+        .chars()
+        .filter(|ch| !ch.is_control())
+        .take(limit)
+        .collect()
 }
 
 /// Parses `playerctl -l` output, dropping the synthetic `playerctld` entry and
@@ -303,7 +324,11 @@ pub fn parse_playerctl_players(output: &str) -> Vec<String> {
         if line.to_ascii_lowercase().contains("playerctld") {
             continue;
         }
-        let clean: String = line.chars().filter(|ch| !ch.is_control()).take(128).collect();
+        let clean: String = line
+            .chars()
+            .filter(|ch| !ch.is_control())
+            .take(128)
+            .collect();
         if clean.is_empty() || out.iter().any(|item| item == &clean) {
             continue;
         }
@@ -335,7 +360,11 @@ pub fn parse_player_summaries(output: &str) -> Vec<PlayerSummary> {
             let title = clean_field(fields[3]);
             let artist = clean_field(fields[4]);
             PlayerSummary {
-                name: if name.is_empty() { instance.clone() } else { name },
+                name: if name.is_empty() {
+                    instance.clone()
+                } else {
+                    name
+                },
                 instance,
                 status,
                 title,
@@ -392,9 +421,17 @@ pub fn parse_queue_output(output: &str) -> Vec<QueueEntry> {
                     length_ms = value.trim().parse::<u64>().ok().map(|ms| ms / 1000);
                 }
             }
-            QueueEntry { title, artist, art_url, length_ms }
+            QueueEntry {
+                title,
+                artist,
+                art_url,
+                length_ms,
+            }
         } else {
-            QueueEntry { title: clean_field(line), ..QueueEntry::default() }
+            QueueEntry {
+                title: clean_field(line),
+                ..QueueEntry::default()
+            }
         };
         out.push(entry);
         if out.len() >= MAX_QUEUE_ENTRIES {
@@ -435,7 +472,12 @@ pub fn queue_from_mpris_metadata(metadata: &[HashMap<String, OwnedValue>]) -> Ve
                 .map(|micros| micros as u64 / 1000)
                 .or_else(|| u64::try_from(value).ok().map(|micros| micros / 1000))
         });
-        out.push(QueueEntry { title, artist, art_url, length_ms });
+        out.push(QueueEntry {
+            title,
+            artist,
+            art_url,
+            length_ms,
+        });
         if out.len() >= MAX_QUEUE_ENTRIES {
             break;
         }

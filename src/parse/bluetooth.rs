@@ -18,7 +18,10 @@ pub fn parse_bluetooth_show(output: &str) -> Option<bool> {
 }
 
 pub fn parse_connected_devices(output: &str) -> usize {
-    output.lines().filter(|line| line.trim_start().starts_with("Device ")).count()
+    output
+        .lines()
+        .filter(|line| line.trim_start().starts_with("Device "))
+        .count()
 }
 
 /// Parses `bluetoothctl devices` or `bluetoothctl devices Connected` lines.
@@ -28,7 +31,9 @@ pub fn parse_bluetooth_devices(output: &str, connected: bool) -> Vec<BluetoothDe
         .filter_map(|line| {
             let rest = line.trim_start().strip_prefix("Device ")?;
             let (mac, name) = rest.split_once(' ').unwrap_or((rest, ""));
-            if mac.is_empty() { return None; }
+            if mac.is_empty() {
+                return None;
+            }
             Some(BluetoothDevice {
                 mac: mac.to_owned(),
                 name: name.trim().to_owned(),
@@ -40,7 +45,10 @@ pub fn parse_bluetooth_devices(output: &str, connected: bool) -> Vec<BluetoothDe
 }
 
 /// Converts a Bluetooth device list into the compact shell snapshot.
-pub fn bluetooth_status_from(show: Option<&str>, connected: Option<&str>) -> Option<BluetoothStatus> {
+pub fn bluetooth_status_from(
+    show: Option<&str>,
+    connected: Option<&str>,
+) -> Option<BluetoothStatus> {
     let powered = parse_bluetooth_show(show?)?;
     let devices: Vec<BluetoothDevice> = if powered {
         connected.map_or_else(Vec::new, |c| parse_bluetooth_devices(c, true))

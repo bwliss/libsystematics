@@ -110,7 +110,6 @@ pub fn lock_snapshot(snapshot: &Mutex<Arc<TraySnapshot>>) -> MutexGuard<'_, Arc<
         .unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
-
 pub async fn next_stream<S>(stream: &mut S) -> Option<S::Item>
 where
     S: Stream + Unpin,
@@ -133,11 +132,7 @@ pub async fn build_item_proxy<'a>(
     builder.build().await.map_err(|error| error.to_string())
 }
 
-pub async fn get_prop<T>(
-    proxy: &zbus::Proxy<'_>,
-    name: &str,
-    any_success: &mut bool,
-) -> Option<T>
+pub async fn get_prop<T>(proxy: &zbus::Proxy<'_>, name: &str, any_success: &mut bool) -> Option<T>
 where
     T: TryFrom<zbus::zvariant::OwnedValue>,
     <T as TryFrom<zbus::zvariant::OwnedValue>>::Error: Into<zbus::Error>,
@@ -172,8 +167,7 @@ pub async fn fetch_item(
         get_prop::<String>(proxy, "AttentionIconName", &mut any_success).await;
     let raw_attention_icon_pixmap =
         get_prop::<Vec<(i32, i32, Vec<u8>)>>(proxy, "AttentionIconPixmap", &mut any_success).await;
-    let overlay_icon_name =
-        get_prop::<String>(proxy, "OverlayIconName", &mut any_success).await;
+    let overlay_icon_name = get_prop::<String>(proxy, "OverlayIconName", &mut any_success).await;
     let raw_overlay_icon_pixmap =
         get_prop::<Vec<(i32, i32, Vec<u8>)>>(proxy, "OverlayIconPixmap", &mut any_success).await;
     let item_is_menu = get_prop::<bool>(proxy, "ItemIsMenu", &mut any_success)
@@ -212,9 +206,7 @@ pub async fn fetch_item(
             Some(PathBuf::from(bounded_text(path, MAX_THEME_PATH_BYTES)))
         }
     });
-    let icon_pixmap = raw_icon_pixmap
-        .as_deref()
-        .and_then(select_best_pixmap);
+    let icon_pixmap = raw_icon_pixmap.as_deref().and_then(select_best_pixmap);
     let attention_icon_pixmap = raw_attention_icon_pixmap
         .as_deref()
         .and_then(select_best_pixmap);
@@ -550,7 +542,11 @@ pub async fn runtime_main(
                     publisher.publish(&store);
                 }
             }
-            RuntimeMessage::ItemUpdated { key, token, mut item } => {
+            RuntimeMessage::ItemUpdated {
+                key,
+                token,
+                mut item,
+            } => {
                 if item_tokens.get(&key) != Some(&token) {
                     continue;
                 }
@@ -715,13 +711,7 @@ pub async fn runtime_main(
                             .spawn(
                                 async move {
                                     handle_menu_event(
-                                        conn_clone,
-                                        service,
-                                        menu_path,
-                                        key,
-                                        token,
-                                        events,
-                                        action,
+                                        conn_clone, service, menu_path, key, token, events, action,
                                     )
                                     .await;
                                 },
@@ -904,4 +894,3 @@ impl Drop for TrayService {
         self.shutdown();
     }
 }
-

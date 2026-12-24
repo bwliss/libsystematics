@@ -3,7 +3,7 @@
 
 use crate::{
     BluetoothctlService, NetworkManagerService, NmcliWifi, PowerProfilesService, SharedRunner,
-    SysfsBrightness, SysfsBattery, WpctlAudio,
+    SysfsBattery, SysfsBrightness, WpctlAudio,
 };
 
 /// Convenience bundle of the default local services. Construct with

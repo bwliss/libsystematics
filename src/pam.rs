@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 //! Direct libpam authentication.
 
-use std::ffi::{CStr, CString, c_char, c_int, c_void};
+use std::ffi::{c_char, c_int, c_void, CStr, CString};
 use std::ptr;
 
 const PAM_SUCCESS: c_int = 0;
@@ -165,8 +165,7 @@ pub fn authenticate(service: &str, username: &str, password: &str) -> PamOutcome
         appdata_ptr: (&answers as *const Answers).cast_mut().cast(),
     };
     let mut handle: *mut PamHandle = ptr::null_mut();
-    let status =
-        unsafe { pam_start(service.as_ptr(), user.as_ptr(), &conversation, &mut handle) };
+    let status = unsafe { pam_start(service.as_ptr(), user.as_ptr(), &conversation, &mut handle) };
     if status != PAM_SUCCESS {
         let message = error_text(handle, status);
         if !handle.is_null() {

@@ -12,11 +12,17 @@ pub struct PowerProfilesService {
 }
 
 impl Default for PowerProfilesService {
-    fn default() -> Self { Self { runner: SharedRunner::process() } }
+    fn default() -> Self {
+        Self {
+            runner: SharedRunner::process(),
+        }
+    }
 }
 
 impl PowerProfilesService {
-    pub fn new(runner: SharedRunner) -> Self { Self { runner } }
+    pub fn new(runner: SharedRunner) -> Self {
+        Self { runner }
+    }
 }
 
 #[async_trait]
@@ -29,9 +35,12 @@ pub trait PowerProfileService: Send + Sync {
 impl PowerProfileService for PowerProfilesService {
     async fn active(&self) -> Result<PowerProfile, ServiceError> {
         let out = self.runner.run("powerprofilesctl", &["get"])?;
-        parse::parse_power_profile(&out).ok_or_else(|| ServiceError::InvalidOutput("powerprofilesctl get".into()))
+        parse::parse_power_profile(&out)
+            .ok_or_else(|| ServiceError::InvalidOutput("powerprofilesctl get".into()))
     }
     async fn set(&self, profile: PowerProfile) -> Result<(), ServiceError> {
-        self.runner.run("powerprofilesctl", &["set", profile.as_str()]).map(|_| ())
+        self.runner
+            .run("powerprofilesctl", &["set", profile.as_str()])
+            .map(|_| ())
     }
 }

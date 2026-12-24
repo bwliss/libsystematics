@@ -30,7 +30,9 @@ pub fn parse_nmcli_devices(devices: &str, wifi: Option<&str>) -> Option<NetworkS
             label
         };
         let rank = rank_of(kind);
-        let better = best.as_ref().map_or(true, |(current, _)| rank > rank_of(*current));
+        let better = best
+            .as_ref()
+            .map_or(true, |(current, _)| rank > rank_of(*current));
         if better {
             best = Some((kind, label));
         }
@@ -42,7 +44,12 @@ pub fn parse_nmcli_devices(devices: &str, wifi: Option<&str>) -> Option<NetworkS
     } else {
         0
     };
-    Some(NetworkStatus { connected, label, kind, signal })
+    Some(NetworkStatus {
+        connected,
+        label,
+        kind,
+        signal,
+    })
 }
 
 pub fn rank_of(kind: NetworkKind) -> u8 {
@@ -63,7 +70,12 @@ pub fn parse_wifi_signal(output: &str) -> Option<u8> {
         if fields.first().map(String::as_str) != Some("*") {
             continue;
         }
-        return fields.get(1)?.trim().parse::<u32>().ok().map(|value| value.min(100) as u8);
+        return fields
+            .get(1)?
+            .trim()
+            .parse::<u32>()
+            .ok()
+            .map(|value| value.min(100) as u8);
     }
     None
 }
@@ -97,18 +109,28 @@ pub fn parse_wifi_list(output: &str) -> Vec<WifiNetwork> {
     let mut seen = std::collections::HashSet::new();
     let mut networks = Vec::new();
     for line in output.lines() {
-        let Some(fields) = split_nmcli_fields(line) else { continue };
-        if fields.len() < 4 { continue; }
+        let Some(fields) = split_nmcli_fields(line) else {
+            continue;
+        };
+        if fields.len() < 4 {
+            continue;
+        }
         let in_use = fields[0].trim() == "*";
         let ssid = clean_field(&fields[1]);
-        if ssid.is_empty() || !seen.insert(ssid.clone()) { continue; }
+        if ssid.is_empty() || !seen.insert(ssid.clone()) {
+            continue;
+        }
         let signal = fields[2].trim().parse::<u32>().ok().unwrap_or(0).min(100) as u8;
         let security = clean_field(&fields[3]);
         networks.push(WifiNetwork {
             ssid,
             bssid: None,
             signal,
-            security: if security == "--" { String::new() } else { security },
+            security: if security == "--" {
+                String::new()
+            } else {
+                security
+            },
             in_use,
         });
     }

@@ -12,13 +12,21 @@ pub struct NmcliWifi {
 }
 
 impl Default for NmcliWifi {
-    fn default() -> Self { Self { runner: SharedRunner::process() } }
+    fn default() -> Self {
+        Self {
+            runner: SharedRunner::process(),
+        }
+    }
 }
 
 impl NmcliWifi {
-    pub fn new(runner: SharedRunner) -> Self { Self { runner } }
+    pub fn new(runner: SharedRunner) -> Self {
+        Self { runner }
+    }
     fn active_wifi_device(&self) -> Result<Option<String>, ServiceError> {
-        let out = self.runner.run("nmcli", &["-t", "-f", "DEVICE,TYPE,STATE", "device"])?;
+        let out = self
+            .runner
+            .run("nmcli", &["-t", "-f", "DEVICE,TYPE,STATE", "device"])?;
         for line in out.lines() {
             let mut fields = parse::split_nmcli_fields(line).unwrap_or_default();
             if fields.len() >= 3 && fields[1] == "wifi" && fields[2].starts_with("connected") {
@@ -43,7 +51,9 @@ fn validate_nonempty(value: &str, what: &str) -> Result<(), ServiceError> {
         return Err(ServiceError::InvalidArgument(format!("invalid {what}")));
     }
     if value.starts_with('-') {
-        return Err(ServiceError::InvalidArgument(format!("{what} must not start with '-'")));
+        return Err(ServiceError::InvalidArgument(format!(
+            "{what} must not start with '-'"
+        )));
     }
     Ok(())
 }
@@ -52,15 +62,30 @@ fn validate_nonempty(value: &str, what: &str) -> Result<(), ServiceError> {
 impl WifiService for NmcliWifi {
     async fn radio_enabled(&self) -> Result<bool, ServiceError> {
         let out = self.runner.run("nmcli", &["radio", "wifi"])?;
-        parse::parse_nmcli_radio(&out).ok_or_else(|| ServiceError::InvalidOutput("nmcli radio wifi".into()))
+        parse::parse_nmcli_radio(&out)
+            .ok_or_else(|| ServiceError::InvalidOutput("nmcli radio wifi".into()))
     }
     async fn set_radio(&self, enabled: bool) -> Result<(), ServiceError> {
-        self.runner.run("nmcli", &["radio", "wifi", if enabled { "on" } else { "off" }]).map(|_| ())
+        self.runner
+            .run(
+                "nmcli",
+                &["radio", "wifi", if enabled { "on" } else { "off" }],
+            )
+            .map(|_| ())
     }
     async fn scan(&self) -> Result<Vec<WifiNetwork>, ServiceError> {
         let out = self.runner.run(
             "nmcli",
-            &["-t", "-f", "IN-USE,SSID,SIGNAL,SECURITY", "device", "wifi", "list", "--rescan", "yes"],
+            &[
+                "-t",
+                "-f",
+                "IN-USE,SSID,SIGNAL,SECURITY",
+                "device",
+                "wifi",
+                "list",
+                "--rescan",
+                "yes",
+            ],
         )?;
         Ok(parse::parse_wifi_list(&out))
     }
@@ -68,17 +93,28 @@ impl WifiService for NmcliWifi {
         validate_nonempty(ssid, "SSID")?;
         if let Some(password) = password {
             if password.chars().any(char::is_control) {
-                return Err(ServiceError::InvalidArgument("invalid Wi-Fi password".into()));
+                return Err(ServiceError::InvalidArgument(
+                    "invalid Wi-Fi password".into(),
+                ));
             }
-            self.runner.run("nmcli", &["device", "wifi", "connect", ssid, "password", password]).map(|_| ())
+            self.runner
+                .run(
+                    "nmcli",
+                    &["device", "wifi", "connect", ssid, "password", password],
+                )
+                .map(|_| ())
         } else {
-            self.runner.run("nmcli", &["device", "wifi", "connect", ssid]).map(|_| ())
+            self.runner
+                .run("nmcli", &["device", "wifi", "connect", ssid])
+                .map(|_| ())
         }
     }
     async fn disconnect(&self) -> Result<(), ServiceError> {
         let Some(device) = self.active_wifi_device()? else {
             return Err(ServiceError::Unavailable("no active Wi-Fi device".into()));
         };
-        self.runner.run("nmcli", &["device", "disconnect", &device]).map(|_| ())
+        self.runner
+            .run("nmcli", &["device", "disconnect", &device])
+            .map(|_| ())
     }
 }

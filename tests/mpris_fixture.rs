@@ -25,8 +25,18 @@ struct State {
 }
 
 const TRACKS: [(&str, &str, &str, i64); 2] = [
-    ("Fixture One", "Alpha", "file:///tmp/fixture-one.jpg", 180_000_000),
-    ("Fixture Two", "Beta", "file:///tmp/fixture-two.jpg", 120_000_000),
+    (
+        "Fixture One",
+        "Alpha",
+        "file:///tmp/fixture-one.jpg",
+        180_000_000,
+    ),
+    (
+        "Fixture Two",
+        "Beta",
+        "file:///tmp/fixture-two.jpg",
+        120_000_000,
+    ),
 ];
 const TRACK_IDS: [&str; 2] = ["/track/one", "/track/two"];
 
@@ -57,17 +67,25 @@ fn spawn_bus() -> (BusGuard, String) {
 fn track_metadata(index: usize) -> HashMap<String, OwnedValue> {
     let (title, artist, art, length) = TRACKS[index];
     let mut map = HashMap::new();
-    map.insert("xesam:title".to_owned(), OwnedValue::try_from(Value::from(title)).unwrap());
+    map.insert(
+        "xesam:title".to_owned(),
+        OwnedValue::try_from(Value::from(title)).unwrap(),
+    );
     map.insert(
         "xesam:artist".to_owned(),
         OwnedValue::try_from(Value::from(vec![artist.to_owned()])).unwrap(),
     );
-    map.insert("mpris:artUrl".to_owned(), OwnedValue::try_from(Value::from(art)).unwrap());
+    map.insert(
+        "mpris:artUrl".to_owned(),
+        OwnedValue::try_from(Value::from(art)).unwrap(),
+    );
     map.insert("mpris:length".to_owned(), OwnedValue::from(length));
     map.insert(
         "mpris:trackid".to_owned(),
-        OwnedValue::try_from(Value::from(ObjectPath::from_static_str_unchecked(TRACK_IDS[index])))
-            .unwrap(),
+        OwnedValue::try_from(Value::from(ObjectPath::from_static_str_unchecked(
+            TRACK_IDS[index],
+        )))
+        .unwrap(),
     );
     map
 }
@@ -146,7 +164,12 @@ impl PlayerIface {
     }
     #[zbus(property)]
     fn playback_status(&self) -> String {
-        if self.0.lock().unwrap().playing { "Playing" } else { "Paused" }.to_owned()
+        if self.0.lock().unwrap().playing {
+            "Playing"
+        } else {
+            "Paused"
+        }
+        .to_owned()
     }
 
     #[zbus(property)]
@@ -275,13 +298,19 @@ fn mpris_fixture_discovery_metadata_updates_and_actions() {
     assert_eq!(players.len(), 1, "players: {players:?}");
     assert_eq!(players[0].instance, "Fixture");
     assert_eq!(players[0].name, "Fixture Player");
-    assert_eq!(players[0].status, Some(systematics::media::PlaybackState::Playing));
+    assert_eq!(
+        players[0].status,
+        Some(systematics::media::PlaybackState::Playing)
+    );
 
     // metadata
     let metadata = client.metadata("Fixture").unwrap().unwrap();
     assert_eq!(metadata.title, "Fixture One");
     assert_eq!(metadata.artist, "Alpha");
-    assert_eq!(metadata.art_url.as_deref(), Some("file:///tmp/fixture-one.jpg"));
+    assert_eq!(
+        metadata.art_url.as_deref(),
+        Some("file:///tmp/fixture-one.jpg")
+    );
     assert_eq!(metadata.length_ms, Some(180_000));
     assert_eq!(metadata.position_ms, Some(1250));
     assert_eq!(client.volume("Fixture").unwrap(), 1.0);
@@ -302,11 +331,17 @@ fn mpris_fixture_discovery_metadata_updates_and_actions() {
         systematics::media::PlaybackState::Playing
     );
     client.previous("Fixture").unwrap();
-    assert_eq!(client.metadata("Fixture").unwrap().unwrap().title, "Fixture One");
+    assert_eq!(
+        client.metadata("Fixture").unwrap().unwrap().title,
+        "Fixture One"
+    );
 
     // seek + raise
     client.seek("Fixture", 5_000).unwrap();
-    assert_eq!(client.metadata("Fixture").unwrap().unwrap().position_ms, Some(5_000));
+    assert_eq!(
+        client.metadata("Fixture").unwrap().unwrap().position_ms,
+        Some(5_000)
+    );
     assert_eq!(state.lock().unwrap().raised, 0);
     client.raise("Fixture").unwrap();
     assert_eq!(state.lock().unwrap().raised, 1);
@@ -336,12 +371,19 @@ fn mpris_fixture_discovery_metadata_updates_and_actions() {
     assert_eq!(controls.loop_status, Some(LoopStatus::None));
     assert_eq!(controls.volume, Some(0.4));
     client.set_shuffle("Fixture", true).unwrap();
-    client.set_loop_status("Fixture", LoopStatus::Playlist).unwrap();
+    client
+        .set_loop_status("Fixture", LoopStatus::Playlist)
+        .unwrap();
     let updated_controls = client.controls("Fixture").unwrap();
     assert_eq!(updated_controls.shuffle, Some(true));
     assert_eq!(updated_controls.loop_status, Some(LoopStatus::Playlist));
-    client.set_loop_status("Fixture", LoopStatus::Track).unwrap();
-    assert_eq!(client.controls("Fixture").unwrap().loop_status, Some(LoopStatus::Track));
+    client
+        .set_loop_status("Fixture", LoopStatus::Track)
+        .unwrap();
+    assert_eq!(
+        client.controls("Fixture").unwrap().loop_status,
+        Some(LoopStatus::Track)
+    );
 
     // invalid input and missing players stay errors, not panics
     assert!(client.metadata("bad instance!").is_err());

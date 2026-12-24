@@ -21,12 +21,20 @@ pub struct SysfsBattery {
 }
 
 impl Default for SysfsBattery {
-    fn default() -> Self { Self { root: PathBuf::from("/sys/class/power_supply") } }
+    fn default() -> Self {
+        Self {
+            root: PathBuf::from("/sys/class/power_supply"),
+        }
+    }
 }
 
 impl SysfsBattery {
-    pub fn new(root: impl Into<PathBuf>) -> Self { Self { root: root.into() } }
-    pub fn root(&self) -> &Path { &self.root }
+    pub fn new(root: impl Into<PathBuf>) -> Self {
+        Self { root: root.into() }
+    }
+    pub fn root(&self) -> &Path {
+        &self.root
+    }
 }
 
 #[async_trait]

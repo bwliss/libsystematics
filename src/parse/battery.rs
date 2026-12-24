@@ -42,5 +42,9 @@ pub fn parse_battery_dir(dir: &Path) -> Option<BatteryStatus> {
         },
         None => true,
     };
-    Some(BatteryStatus { percent, charging, present })
+    Some(BatteryStatus {
+        percent,
+        charging,
+        present,
+    })
 }

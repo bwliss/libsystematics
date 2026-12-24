@@ -16,7 +16,9 @@ pub fn read_brightness(root: &Path) -> Option<u8> {
         })
         .collect();
     paths.sort();
-    paths.into_iter().find_map(|path| parse_backlight_dir(&path))
+    paths
+        .into_iter()
+        .find_map(|path| parse_backlight_dir(&path))
 }
 
 pub fn parse_backlight_dir(dir: &Path) -> Option<u8> {
@@ -39,7 +41,10 @@ pub fn read_sysfs_u64(path: &Path) -> Option<u64> {
 
 fn read_bounded(mut file: fs::File, limit: usize) -> Option<Vec<u8>> {
     let mut bytes = Vec::new();
-    file.by_ref().take(limit as u64).read_to_end(&mut bytes).ok()?;
+    file.by_ref()
+        .take(limit as u64)
+        .read_to_end(&mut bytes)
+        .ok()?;
     Some(bytes)
 }
 
@@ -54,6 +59,8 @@ pub fn parse_brightnessctl(output: &str) -> Option<u8> {
     }
     let current = fields.get(2)?.trim().parse::<u64>().ok()?;
     let max = fields.get(3)?.trim().parse::<u64>().ok()?;
-    if max == 0 { return None; }
+    if max == 0 {
+        return None;
+    }
     Some(((current.min(max) * 100 + max / 2) / max).min(100) as u8)
 }
