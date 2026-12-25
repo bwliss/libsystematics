@@ -8,6 +8,10 @@ authors = ["buwryy <hello@buwryy.net>"]
 repository = "https://git.buwryy.net/bwliss/libsystematics"
 description = "A Rust system interaction library"
 
+[lib]
+name = "systematics"
+crate-type = ["rlib", "cdylib"]
+
 [dependencies]
 async-trait = "0.1.92"
 libc = "0.2"

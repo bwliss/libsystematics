@@ -2,6 +2,7 @@
 //! Local Linux system services, parsers and media controls.
 
 pub mod error;
+pub mod ffi;
 pub mod media;
 pub mod pam;
 pub mod parse;
