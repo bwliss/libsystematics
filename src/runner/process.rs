@@ -3,8 +3,9 @@
 
 use std::io::Read;
 use std::process::{Child, Command, Stdio};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
+use atomical::Deadline;
 use super::CommandRunner;
 use crate::ServiceError;
 
@@ -49,17 +50,18 @@ impl CommandRunner for ProcessRunner {
             .stdout
             .take()
             .ok_or_else(|| ServiceError::Unavailable(format!("{program}: no stdout")))?;
-        let reader = std::thread::spawn(move || {
+        let reader = atomical::io_pool().submit_result(move || {
             let mut bytes = Vec::new();
             let _ = stdout.take(MAX_OUTPUT_BYTES as u64).read_to_end(&mut bytes);
             bytes
         });
-        let deadline = Instant::now() + self.timeout;
+        let deadline = Deadline::after(self.timeout);
         loop {
             match child.try_wait() {
                 Ok(Some(status)) => {
-                    let bytes = reader.join().unwrap_or_default();
+                    let bytes = reader.recv().unwrap_or_default();
                     if !status.success() {
+                        atomical::log_diag!("systematics: {program} exited with {status}");
                         return Err(ServiceError::Unavailable(format!(
                             "{program}: exited with {status}"
                         )));
@@ -68,13 +70,14 @@ impl CommandRunner for ProcessRunner {
                         ServiceError::InvalidOutput(format!("{program}: non-UTF-8 output"))
                     });
                 }
-                Ok(None) if Instant::now() < deadline => {
+                Ok(None) if !deadline.expired() => {
                     std::thread::sleep(Duration::from_millis(5));
                 }
                 _ => {
                     let _ = child.kill();
                     let _ = child.wait();
-                    let _ = reader.join();
+                    let _ = reader.recv();
+                    atomical::log_warn_i!("systematics: {program} timed out");
                     return Err(ServiceError::Unavailable(format!("{program}: timed out")));
                 }
             }
@@ -134,11 +137,11 @@ pub fn signal_process(_pid: u32, _signal: i32) {}
 pub fn terminate_child(child: &mut Child) {
     #[cfg(unix)]
     signal_process(child.id(), 15);
-    let deadline = Instant::now() + Duration::from_millis(300);
+    let deadline = Deadline::after(Duration::from_millis(300));
     loop {
         match child.try_wait() {
             Ok(Some(_)) => return,
-            Ok(None) if Instant::now() < deadline => std::thread::sleep(Duration::from_millis(10)),
+            Ok(None) if !deadline.expired() => std::thread::sleep(Duration::from_millis(10)),
             _ => break,
         }
     }
@@ -146,32 +149,33 @@ pub fn terminate_child(child: &mut Child) {
     let _ = child.wait();
 }
 
-/// Spawns a detached helper with null stdio and reaps it on a helper thread.
+/// Spawns a detached helper with null stdio and reaps it on `atomical::io_pool()`.
 /// Both `fork`/`exec` and waiting happen off the caller's thread so UI/render
-/// callers never pay process-creation latency. Returns false only when the
-/// program name is empty or the helper thread cannot be started; spawn/exec
-/// failures inside the helper are silently discarded (fire-and-forget).
+/// callers never pay process-creation latency.
 pub fn spawn_detached(program: &str, args: &[&str]) -> bool {
     if program.is_empty() {
         return false;
     }
     let program = program.to_owned();
     let args: Vec<String> = args.iter().map(|arg| (*arg).to_owned()).collect();
-    std::thread::Builder::new()
-        .name("systematics-command".to_owned())
-        .spawn(move || {
-            let mut command = Command::new(&program);
-            command
-                .args(&args)
-                .env("LC_ALL", "C")
-                .env("LANG", "C")
-                .stdin(Stdio::null())
-                .stdout(Stdio::null())
-                .stderr(Stdio::null());
-            apply_pdeathsig(&mut command);
-            if let Ok(mut child) = command.spawn() {
+    atomical::io_pool().submit(move || {
+        let mut command = Command::new(&program);
+        command
+            .args(&args)
+            .env("LC_ALL", "C")
+            .env("LANG", "C")
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null());
+        apply_pdeathsig(&mut command);
+        match command.spawn() {
+            Ok(mut child) => {
                 let _ = child.wait();
             }
-        })
-        .is_ok()
+            Err(err) => {
+                atomical::log_diag!("systematics: detached spawn `{program}` failed: {err}");
+            }
+        }
+    });
+    true
 }

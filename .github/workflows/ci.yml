@@ -1,0 +1,28 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: libsystematics
+      - uses: actions/checkout@v7
+        with:
+          repository: bwliss/libatomical
+          token: ${{ secrets.ORG_READ_TOKEN || secrets.RELEASE_TOKEN || github.token }}
+          path: libatomical
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: libsystematics -> target
+      - run: cargo test --manifest-path libsystematics/Cargo.toml
+      - run: cargo build --manifest-path libsystematics/Cargo.toml --release

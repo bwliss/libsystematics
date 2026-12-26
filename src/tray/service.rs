@@ -775,21 +775,20 @@ impl TrayService {
         let thread_snapshot = snapshot.clone();
         let thread_messages_tx = messages_tx.clone();
         let thread_event_tx = event_tx.clone();
-        let spawn_result = thread::Builder::new()
-            .name("bwliss-tray".to_owned())
-            .spawn(move || {
-                zbus::block_on(runtime_main(
-                    messages_rx,
-                    thread_messages_tx,
-                    thread_snapshot,
-                    thread_event_tx,
-                ));
-            });
+        let spawn_result = atomical::spawn_named("bwliss-tray", move || {
+            zbus::block_on(runtime_main(
+                messages_rx,
+                thread_messages_tx,
+                thread_snapshot,
+                thread_event_tx,
+            ));
+        });
 
         let join = match spawn_result {
             Ok(join) => Some(join),
             Err(error) => {
                 let message = format!("failed to start tray thread: {error}");
+                atomical::log_error!("systematics: {message}");
                 let failed = Arc::new(TraySnapshot {
                     error: Some(message.clone()),
                     ..TraySnapshot::default()
