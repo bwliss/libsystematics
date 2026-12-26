@@ -200,7 +200,7 @@ pub fn authenticate(service: &str, username: &str, password: &str) -> PamOutcome
 pub fn current_user() -> String {
     let uid = unsafe { libc::getuid() };
     let mut passwd = std::mem::MaybeUninit::<libc::passwd>::uninit();
-    let mut buffer = [0_i8; 4096];
+    let mut buffer = [0 as libc::c_char; 4096];
     let mut result: *mut libc::passwd = ptr::null_mut();
     let status = unsafe {
         libc::getpwuid_r(
