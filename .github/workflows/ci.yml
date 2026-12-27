@@ -3,7 +3,30 @@ name: CI
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - 'README.md'
+      - 'CHANGELOG.md'
+      - 'CONTRIBUTING.md'
+      - 'docs/**'
+      - 'LICENSE*'
+      - 'COPYING*'
+      - 'NOTICE*'
+      - 'AUTHORS*'
+      - '.gitignore'
+      - '.editorconfig'
   pull_request:
+    paths-ignore:
+      - 'README.md'
+      - 'CHANGELOG.md'
+      - 'CONTRIBUTING.md'
+      - 'docs/**'
+      - 'LICENSE*'
+      - 'COPYING*'
+      - 'NOTICE*'
+      - 'AUTHORS*'
+      - '.gitignore'
+      - '.editorconfig'
+  workflow_dispatch:
 
 permissions:
   contents: read
