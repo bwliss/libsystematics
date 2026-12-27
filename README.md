@@ -9,10 +9,7 @@
     </picture>
   </a>
   <a href="https://github.com/bwliss/libsystematics/actions/workflows/ci.yml">
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/CI-GitHub%20Actions.svg?variant=secondary&size=sm&mode=dark&logo=githubactions">
-      <img alt="CI" src="https://shieldcn.dev/badge/CI-GitHub%20Actions.svg?variant=secondary&size=sm&mode=light&logo=githubactions">
-    </picture>
+    <img alt="GitHub Actions CI" src="https://github.com/bwliss/libsystematics/actions/workflows/ci.yml/badge.svg?branch=main">
   </a>
   <a href="LICENSE">
     <picture>
@@ -25,7 +22,3 @@
 Systematics wraps audio, brightness, networking, Bluetooth, power, PAM, and media controls. It also handles StatusNotifier tray items.
 
 With `libatomical` checked out next to this repo and PAM development headers installed, run `cargo test --locked`. C callers can use [systematics.h](include/systematics.h).
-
-for inquiries, contact hello@buwryy.net
-
-<p align="center">made with ♡ by <a href="https://github.com/buwryme">buwryme</a></p>
