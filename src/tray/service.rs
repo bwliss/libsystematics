@@ -810,6 +810,19 @@ impl TrayService {
         )
     }
 
+    /// A tray without the background thread. It stays empty, for programs that
+    /// share this code but do not show the tray.
+    pub fn idle() -> (Self, Receiver<TrayEvent>) {
+        let (_, event_rx) = mpsc::sync_channel(1);
+        let (messages, _) = async_channel();
+        let service = Self {
+            snapshot: Arc::new(Mutex::new(Arc::new(TraySnapshot::default()))),
+            messages,
+            join: None,
+        };
+        (service, event_rx)
+    }
+
     /// Latest immutable snapshot. Safe to call from the UI thread every frame.
     pub fn snapshot(&self) -> Arc<TraySnapshot> {
         lock_snapshot(&self.snapshot).clone()
